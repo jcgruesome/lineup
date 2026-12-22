@@ -7,7 +7,7 @@
 use anyhow::{Result, bail};
 
 use super::Linear;
-use crate::core::entity::timestamp::parse_timestamp;
+use crate::core::entity::timestamp::{format_timestamp, parse_timestamp};
 use crate::core::entity::{
     CustomView, Cycle, IssueRef, Label, Milestone, Priority, Project, ProjectId, ProjectStatus,
     Team, TeamId, User,
@@ -381,7 +381,9 @@ pub fn date(text: &str) -> Result<Option<String>> {
         && digits(5..7)
         && &text[7..8] == "-"
         && digits(8..10)
-        && parse_timestamp(&format!("{text}T00:00:00Z")).is_some();
+        // Read back, since February 30 parses as a day in March.
+        && parse_timestamp(&format!("{text}T00:00:00Z"))
+            .is_some_and(|t| format_timestamp(t).starts_with(text));
     if !valid {
         bail!("not a date: {text} (YYYY-MM-DD, or none)");
     }
@@ -425,6 +427,9 @@ mod tests {
     fn dates_are_calendar_days_or_none() {
         assert_eq!(date("2026-12-01").unwrap().as_deref(), Some("2026-12-01"));
         assert_eq!(date("none").unwrap(), None);
+        assert_eq!(date("2028-02-29").unwrap().as_deref(), Some("2028-02-29"));
+        assert!(date("2027-02-29").is_err());
+        assert!(date("2027-02-30").is_err());
         assert!(date("2026-13-01").is_err());
         assert!(date("12/01/2026").is_err());
     }

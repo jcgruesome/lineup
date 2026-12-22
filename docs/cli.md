@@ -423,7 +423,7 @@ in the order above).
 
 `--team` is a team key or name, in any case. The fields are those of
 `issue update` below, without `--unlabel` and `none`: `--description`,
-`--priority` (`none` by default), `--assignee`, `--estimate`, `--label`
+`--priority` (`none` by default), `--assignee`, `--estimate`, `--due`, `--label`
 (repeatable), `--project`, `--milestone` (of that project), `--cycle`,
 `--parent`, each resolved in that team.
 Prints `Created ENG-44 <title>` and the URL on the next line; `--json` prints
@@ -440,6 +440,7 @@ Changes any of the issue's fields at once:
 | `--priority <level>` | `urgent`, `high`, `medium`, `low`, or `none` |
 | `--assignee <who>` | `me`, a member of the team by name, display name, or email, or `none` |
 | `--estimate <n>` | a whole number, or `none` |
+| `--due <date>` | the due date, `YYYY-MM-DD`, or `none` |
 | `--label <name>` | a label to add; repeatable |
 | `--unlabel <name>` | a label to remove; repeatable |
 | `--project <name>` | a project of the team, or `none` |

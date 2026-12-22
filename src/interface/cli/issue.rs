@@ -302,6 +302,7 @@ const FIELDS: &[&str] = &[
     "priority",
     "assignee",
     "estimate",
+    "due",
     "label",
     "project",
     "milestone",
@@ -337,6 +338,7 @@ async fn create(linear: &impl Linear, args: &[String], now: u64) -> Result<Strin
         command!(),
         " issue create --team <key> --title <text> [--description <text>|-] \
                  [--priority <level>] [--assignee <me|name|email>] [--estimate <n>] \
+                 [--due <YYYY-MM-DD>] \
                  [--label <name>]... [--project <name>] [--milestone <name>] \
                  [--cycle <name|current>] [--parent <ID>]"
     );
@@ -373,6 +375,7 @@ async fn create(linear: &impl Linear, args: &[String], now: u64) -> Result<Strin
             .map(resolve::estimate)
             .transpose()?
             .flatten(),
+        due_date: args.value("due").map(resolve::date).transpose()?.flatten(),
         label_ids: fields
             .labels(&args.all("label"))
             .await?
@@ -407,7 +410,7 @@ const UPDATE_USAGE: &str = concat!(
     command!(),
     " issue update <ID> [--title <text>] [--description <text>|-] \
     [--priority <urgent|high|medium|low|none>] [--assignee <me|name|email|none>] \
-    [--estimate <n|none>] [--label <name>]... [--unlabel <name>]... [--project <name|none>] \
+    [--estimate <n|none>] [--due <YYYY-MM-DD|none>] [--label <name>]... [--unlabel <name>]... [--project <name|none>] \
     [--milestone <name|none>] [--cycle <name|current|none>] [--parent <ID|none>] [--json]"
 );
 
@@ -454,6 +457,7 @@ async fn update(linear: &impl Linear, args: &[String], now: u64) -> Result<Strin
             None => None,
         },
         estimate: args.value("estimate").map(resolve::estimate).transpose()?,
+        due_date: args.value("due").map(resolve::date).transpose()?,
         add_labels: fields.labels(&args.all("label")).await?,
         remove_labels: fields.labels(&args.all("unlabel")).await?,
         project,
@@ -573,6 +577,9 @@ fn describe_changes(issue: &Issue, edit: &Edit) -> Vec<Change> {
     }
     if let Some(estimate) = edit.estimate {
         push("estimate", json!(issue.estimate), json!(estimate));
+    }
+    if let Some(due_date) = &edit.due_date {
+        push("due", json!(issue.due_date), json!(due_date));
     }
     if let Some(parent) = &edit.parent {
         push(
@@ -1456,6 +1463,39 @@ mod tests {
         assert_eq!(changes.assignee_id, Some(Some("u2".into())));
         assert_eq!(changes.added_label_ids, ["l-bug"]);
         assert_eq!(changes.removed_label_ids, ["l-ui"]);
+    }
+
+    /// `--due` sets the due date, `none` empties it, and a day that is not
+    /// on the calendar is refused before Linear is asked to change anything.
+    #[tokio::test]
+    async fn an_update_sets_and_empties_the_due_date() {
+        let linear = FakeLinear::default();
+        for (value, sent, printed) in [
+            (
+                "2027-02-02",
+                Some("2027-02-02".to_string()),
+                "WEB-7: due — → 2027-02-02",
+            ),
+            ("none", None, "WEB-7: due — → —"),
+        ] {
+            let out = update(&linear, &args(&["web-7", "--due", value]), 0)
+                .await
+                .unwrap();
+            assert_eq!(out, printed);
+            let usecase::issue::Request::Update { changes, .. } = last(&linear) else {
+                panic!("expected an update");
+            };
+            assert_eq!(changes.due_date, Some(sent));
+        }
+        let linear = FakeLinear::default();
+        let err = update(&linear, &args(&["web-7", "--due", "2027-02-30"]), 0)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().starts_with("not a date"), "{err}");
+        assert!(!matches!(
+            last(&linear),
+            usecase::issue::Request::Update { .. }
+        ));
     }
 
     /// With no field to change, the usage is the answer, and nothing is

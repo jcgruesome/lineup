@@ -30,7 +30,7 @@ Act on Linear through lineup's CLI, which uses the user's own credentials:
   <ID> <comment-id>` fixes or removes your own comment
 - `lineup issue status <ID> <state>` — a state name of the issue's team
 - `lineup issue update <ID> [--title] [--description -] [--priority]
-  [--assignee] [--estimate] [--label]... [--unlabel]... [--project] [--cycle]
+  [--assignee] [--estimate] [--due] [--label]... [--unlabel]... [--project] [--cycle]
   [--parent]` — `none` empties a field
 - `lineup issue create --team <key> --title <text> [--description <text>]`
 - `lineup issue list --team <key>|--mine|--view|--project` and `issue search`

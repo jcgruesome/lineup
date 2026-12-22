@@ -16,7 +16,7 @@
 //!
 //! **Changes.** [`set_status`], [`set_priority`], [`set_assignee`],
 //! [`assign_to_me`], and [`update`] for any of its fields at once — title,
-//! description, priority, assignee, estimate, labels, project and its
+//! description, priority, assignee, estimate, due date, labels, project and its
 //! milestone, cycle, parent; [`create`] (and [`created`] once Linear has it). A change is
 //! optimistic: every copy of the issue on screen shows it at once, and the
 //! returned request asks Linear to make it real. Should Linear refuse,
@@ -157,6 +157,8 @@ pub struct Changes {
     pub priority: Option<Priority>,
     pub assignee_id: Option<Option<UserId>>,
     pub estimate: Option<Option<u32>>,
+    /// `YYYY-MM-DD`.
+    pub due_date: Option<Option<String>>,
     pub added_label_ids: Vec<LabelId>,
     pub removed_label_ids: Vec<LabelId>,
     pub project_id: Option<Option<ProjectId>>,
@@ -175,6 +177,8 @@ pub struct Edit {
     pub priority: Option<Priority>,
     pub assignee: Option<Option<User>>,
     pub estimate: Option<Option<u32>>,
+    /// `YYYY-MM-DD`.
+    pub due_date: Option<Option<String>>,
     pub add_labels: Vec<Label>,
     pub remove_labels: Vec<Label>,
     pub project: Option<Option<Project>>,
@@ -192,6 +196,7 @@ impl Edit {
             && self.priority.is_none()
             && self.assignee.is_none()
             && self.estimate.is_none()
+            && self.due_date.is_none()
             && self.add_labels.is_empty()
             && self.remove_labels.is_empty()
             && self.project.is_none()
@@ -438,7 +443,7 @@ pub fn assign_to_me(store: &mut Store, issue_id: &IssueId) -> Result<Request, Re
 }
 
 /// **Edit an issue**: any of its title, description, priority, assignee,
-/// estimate, labels, project and milestone, cycle, and parent at once —
+/// estimate, due date, labels, project and milestone, cycle, and parent at once —
 /// renaming it (`r`), rewriting its description (`e`), or `lineup issue
 /// update`.
 ///
@@ -483,6 +488,7 @@ pub fn update(store: &mut Store, issue_id: &IssueId, edit: Edit) -> Result<Reque
                 .as_ref()
                 .map(|a| a.as_ref().map(|u| u.id.clone())),
             estimate: edit.estimate,
+            due_date: edit.due_date.clone(),
             added_label_ids: edit.add_labels.iter().map(|l| l.id.clone()).collect(),
             removed_label_ids: edit.remove_labels.iter().map(|l| l.id.clone()).collect(),
             project_id: edit
@@ -522,6 +528,9 @@ fn apply(issue: &mut Issue, edit: &Edit) {
     }
     if let Some(estimate) = edit.estimate {
         issue.estimate = estimate.map(f64::from);
+    }
+    if let Some(due_date) = &edit.due_date {
+        issue.due_date = due_date.clone();
     }
     if !edit.add_labels.is_empty() || !edit.remove_labels.is_empty() {
         let labels = issue.labels.get_or_insert_with(|| Connection {
@@ -711,6 +720,8 @@ pub struct Draft {
     pub priority: Priority,
     pub assignee_id: Option<UserId>,
     pub estimate: Option<u32>,
+    /// `YYYY-MM-DD`.
+    pub due_date: Option<String>,
     pub label_ids: Vec<LabelId>,
     pub project_id: Option<ProjectId>,
     /// A milestone of `project_id`.
@@ -1304,8 +1315,8 @@ mod tests {
         );
     }
 
-    /// Every copy shows the new title, description, priority, and estimate at
-    /// once; Linear is asked for exactly those.
+    /// Every copy shows the new title, description, priority, estimate, and
+    /// due date at once; Linear is asked for exactly those.
     #[test]
     fn an_edit_shows_everywhere_at_once() {
         let mut store = store_with_issue();
@@ -1314,6 +1325,7 @@ mod tests {
             description: Some("# Body".into()),
             priority: Some(Priority::Low),
             estimate: Some(Some(3)),
+            due_date: Some(Some("2027-02-02".into())),
             ..Edit::default()
         };
         let request = update(&mut store, &id(), edit).unwrap();
@@ -1326,6 +1338,7 @@ mod tests {
                     description: Some("# Body".into()),
                     priority: Some(Priority::Low),
                     estimate: Some(Some(3)),
+                    due_date: Some(Some("2027-02-02".into())),
                     ..Changes::default()
                 },
             }
@@ -1334,6 +1347,16 @@ mod tests {
             assert_eq!(issue.title, "Renamed");
             assert_eq!(issue.description.as_deref(), Some("# Body"));
             assert_eq!(issue.priority_label.as_deref(), Some("Low"));
+            assert_eq!(issue.estimate, Some(3.0));
+            assert_eq!(issue.due_date.as_deref(), Some("2027-02-02"));
+        }
+        let cleared = Edit {
+            due_date: Some(None),
+            ..Edit::default()
+        };
+        update(&mut store, &id(), cleared).unwrap();
+        for issue in copies(&store) {
+            assert_eq!(issue.due_date, None);
             assert_eq!(issue.estimate, Some(3.0));
         }
     }
