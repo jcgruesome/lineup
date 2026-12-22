@@ -194,11 +194,12 @@ For agents and scripts (Markdown by default, --json for JSON):
   ", command!(), " issue create --team <key> --title <text> [--description <text>]
                           [--priority <urgent|high|medium|low|none>]
                           [--assignee <me|name|email>] [--estimate <n>]
-                          [--label <name>]... [--project <name>] [--milestone <name>]
+                          [--due <YYYY-MM-DD>] [--label <name>]... [--project <name>] [--milestone <name>]
                           [--cycle <name|current>] [--parent <ID>] [--json]
   ", command!(), " issue update <ID> [--title <text>] [--description <text>]
                           [--priority <level>] [--assignee <me|name|email|none>]
-                          [--estimate <n|none>] [--label <name>]... [--unlabel <name>]...
+                          [--estimate <n|none>] [--due <YYYY-MM-DD|none>]
+                          [--label <name>]... [--unlabel <name>]...
                           [--project <name|none>] [--milestone <name|none>]
                           [--cycle <name|current|none>] [--parent <ID|none>] [--json]
   ", command!(), " issue comment <ID> <body> [--reply-to <comment-id>] [--json]

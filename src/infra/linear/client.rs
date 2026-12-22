@@ -1012,6 +1012,9 @@ fn update_input(changes: &Changes) -> Value {
     if let Some(estimate) = changes.estimate {
         put("estimate", json!(estimate));
     }
+    if let Some(due_date) = &changes.due_date {
+        put("dueDate", json!(due_date));
+    }
     if !changes.added_label_ids.is_empty() {
         put("addedLabelIds", json!(changes.added_label_ids));
     }
@@ -1048,6 +1051,9 @@ fn create_input(team_id: &TeamId, draft: &Draft) -> Value {
     }
     if let Some(estimate) = draft.estimate {
         input["estimate"] = json!(estimate);
+    }
+    if let Some(due_date) = &draft.due_date {
+        input["dueDate"] = json!(due_date);
     }
     if !draft.label_ids.is_empty() {
         input["labelIds"] = json!(draft.label_ids);
@@ -1402,13 +1408,29 @@ mod tests {
         let draft = Draft {
             title: "T".into(),
             estimate: Some(2),
+            due_date: Some("2027-02-02".into()),
             ..Draft::default()
         };
         let input = create_input(&TeamId::new("t"), &draft);
         assert_eq!(
             input,
-            json!({ "teamId": "t", "title": "T", "priority": 0, "estimate": 2 })
+            json!({ "teamId": "t", "title": "T", "priority": 0, "estimate": 2,
+                    "dueDate": "2027-02-02" })
         );
+    }
+
+    #[test]
+    fn an_update_sets_a_due_date_and_nulls_an_emptied_one() {
+        let due = |due_date: Option<String>| Changes {
+            due_date: Some(due_date),
+            ..Changes::default()
+        };
+        assert_eq!(
+            update_input(&due(Some("2027-02-02".into()))),
+            json!({ "dueDate": "2027-02-02" })
+        );
+        assert_eq!(update_input(&due(None)), json!({ "dueDate": null }));
+        assert_eq!(update_input(&Changes::default()), json!({}));
     }
 
     #[tokio::test]
