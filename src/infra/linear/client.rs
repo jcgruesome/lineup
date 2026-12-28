@@ -1,3 +1,4 @@
+mod lookup;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use crate::core::usecase::project;
 const PROJECT_DETAIL_FIELDS: &str = r#"
     content
     teams { nodes { id name key } }
+    labels { nodes { id } }
     projectMilestones { nodes { id name targetDate description } }
 "#;
 
@@ -56,6 +58,8 @@ const ISSUE_FIELDS: &str = r#"
     creator { id name displayName }
     labels { nodes { id name color } }
     project { id name color state }
+    projectMilestone { id name targetDate }
+    cycle { id name number }
     parent { id identifier title state { id name color type } }
     description
     createdAt
@@ -347,8 +351,7 @@ impl LinearClient {
                         nodes {{ id identifier title state {{ id name color type }} }}
                     }}
                     project {{ id name url color state }}
-                    projectMilestone {{ id name targetDate }}
-                    cycle {{ id name number }}
+
                 }}
             }}"#
         );
@@ -1076,6 +1079,9 @@ fn create_input(team_id: &TeamId, draft: &Draft) -> Value {
 /// The `ProjectCreateInput` for a draft: what it sets, and nothing else.
 fn project_create_input(draft: &project::Draft) -> Value {
     let mut input = json!({ "name": draft.name, "teamIds": draft.team_ids });
+    if !draft.label_ids.is_empty() {
+        input["labelIds"] = json!(draft.label_ids);
+    }
     if let Some(description) = &draft.description {
         input["description"] = json!(description);
     }
@@ -1175,6 +1181,133 @@ mod tests {
 
     fn data(value: Value) -> ResponseTemplate {
         ResponseTemplate::new(200).set_body_json(json!({ "data": value }))
+    }
+
+    async fn reply(server: &MockServer, vars: Value, result: Value) {
+        Mock::given(body_partial_json(json!({"variables":vars})))
+            .respond_with(data(result))
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn archived_only_and_ambiguous_project_matches_are_kept() {
+        let mut f = fixture("lookup.json");
+        let server = MockServer::start().await;
+        reply(
+            &server,
+            json!({"archived":true,"after":null,"filter":{"name":{"containsIgnoreCase":"audit"}}}),
+            f["archived"].clone(),
+        )
+        .await;
+        let rows = client(&server)
+            .project_matches("audit", true, None)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].archived_at.is_some());
+        let server = MockServer::start().await;
+        f["archived"]["projects"]["pageInfo"] = json!({"hasNextPage":true,"endCursor":"p"});
+        reply(&server, json!({"after":null}), f["archived"].clone()).await;
+        reply(&server, json!({"after":"p"}), f["active"].clone()).await;
+        let rows = client(&server)
+            .project_matches("audit", true, None)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows[1].archived_at.is_none());
+    }
+
+    async fn links_server(peer: &str) -> MockServer {
+        let f = fixture("lookup.json");
+        let server = MockServer::start().await;
+        for (vars, key) in [
+            (json!({"out":null,"inc":null,"forward":true}), "first"),
+            (json!({"out":"o","inc":"i"}), "next"),
+            (json!({"forward":false,"inc":"i2"}), "last"),
+        ] {
+            reply(&server, vars, f[key].clone()).await;
+        }
+        reply(
+            &server,
+            json!({"id":"T-9"}),
+            json!({"issue":{"id":peer,"identifier":"T-9"}}),
+        )
+        .await;
+        server
+    }
+
+    #[tokio::test]
+    async fn retries_find_existing_edges_in_either_direction_on_any_page() {
+        for (peer, kind) in [
+            ("b", LinkKind::Blocks),
+            ("c", LinkKind::Related),
+            ("d", LinkKind::BlockedBy),
+        ] {
+            let server = links_server(peer).await;
+            let (edge, created) = client(&server)
+                .link(&"a".into(), &"T-9".into(), kind)
+                .await
+                .unwrap();
+            assert!(!created);
+            assert_eq!(edge.kind, kind.name());
+            assert_eq!(edge.incoming, peer != "b");
+            assert_eq!(server.received_requests().await.unwrap().len(), 4);
+        }
+    }
+
+    #[tokio::test]
+    async fn blocked_by_reverses_the_mutation_and_aliases_cannot_self_link() {
+        let server = links_server("z").await;
+        reply(
+            &server,
+            json!({"input":{"type":"blocks","issueId":"z","relatedIssueId":"a"}}),
+            json!({"issueRelationCreate":{"success":true}}),
+        )
+        .await;
+        assert!(
+            client(&server)
+                .link(&"a".into(), &"T-9".into(), LinkKind::BlockedBy)
+                .await
+                .unwrap()
+                .1
+        );
+        let server = links_server("a").await;
+        assert!(matches!(
+            client(&server)
+                .link(&"a".into(), &"T-9".into(), LinkKind::Related)
+                .await,
+            Err(ApiError::Rejected(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn incomplete_or_denied_lookups_fail_closed() {
+        let server = MockServer::start().await;
+        reply(
+            &server,
+            json!({"archived":false}),
+            json!({"projects":{"nodes":[],"pageInfo":{"hasNextPage":true}}}),
+        )
+        .await;
+        assert!(
+            client(&server)
+                .project_matches("a", false, None)
+                .await
+                .is_err()
+        );
+        Mock::given(body_partial_json(json!({"variables":{"id":"a"}})))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(fixture("lookup.json")["denied"].clone()),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            client(&server).relations(&"a".into()).await,
+            Err(ApiError::GraphQL(_))
+        ));
     }
 
     #[test]
@@ -1362,6 +1495,11 @@ mod tests {
             target_date: Some("2026-12-01".into()),
             ..project::Draft::default()
         };
+        let labeled = project::Draft {
+            label_ids: vec![ProjectLabelId::new("a")],
+            ..draft.clone()
+        };
+        assert_eq!(project_create_input(&labeled)["labelIds"], json!(["a"]));
         assert_eq!(
             project_create_input(&draft),
             json!({ "name": "Launch", "teamIds": ["t"], "content": "## Why\n\nBecause.",

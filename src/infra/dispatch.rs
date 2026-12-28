@@ -210,6 +210,14 @@ async fn issue(
         R::Detail { issue_id } => {
             Message::IssueDetail(Box::new(client.issue_detail(issue_id).await?))
         }
+        R::Relations { issue } => {
+            let (id, rows) = client.relations(issue).await?;
+            Message::Relations(id, rows)
+        }
+        R::Link { issue, peer, kind } => {
+            let (row, created) = client.link(issue, peer, *kind).await?;
+            Message::Linked(row, created)
+        }
         R::Search { term, team_id } => {
             let (issues, _) = client
                 .search_issues(term, team_id.as_ref(), per_page)
@@ -299,6 +307,15 @@ async fn project(client: &LinearClient, req: &project::Request, append: bool) ->
             }
         }
         R::OpenInBrowser(url) => open_in_browser(url)?,
+        R::Search {
+            term,
+            archived,
+            team,
+        } => Message::ProjectMatches(
+            client
+                .project_matches(term, *archived, team.as_ref())
+                .await?,
+        ),
         R::Find { name } => Message::ProjectsFound {
             name: name.clone(),
             projects: client.find_projects(name).await?,

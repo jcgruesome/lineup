@@ -9,6 +9,8 @@
 //! The types keep their serde derives, and with them the field names
 //! Linear's GraphQL API uses, so decoding needs no second set of types.
 
+mod lookup;
+pub use lookup::*;
 mod agent;
 pub mod cmux;
 mod cycle;

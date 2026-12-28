@@ -188,6 +188,8 @@ pub enum Refusal {
     /// An issue cannot be filed under itself.
     #[error("An issue cannot be its own parent")]
     OwnParent,
+    #[error("An issue cannot link to itself")]
+    SelfLink,
     /// A label named both to add and to remove.
     #[error("Label {0} is both added and removed")]
     LabelAddedAndRemoved(String),

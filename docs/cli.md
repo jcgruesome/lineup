@@ -361,6 +361,28 @@ are read until it is reached, ten at most.
 `(n)` becomes `(first n)` when there is more. `--json` prints `{ "list",
 "issues": [...], "more" }`, each issue as `issue show --json` prints it.
 
+## `lineup issue relations <ID> [--json]` and `lineup issue link <ID> <blocks|blocked-by|related> <ID> [--json]`
+
+```sh
+lineup issue link ENG-1 blocks ENG-2
+lineup issue link ENG-2 blocked-by ENG-1 --json
+lineup issue relations ENG-2 --json
+lineup issue link ENG-2 related ENG-3
+```
+
+The second command describes the same dependency as the first. It returns
+`created: false` instead of writing again. `related` works from either end.
+Use identifiers, issue URLs, or UUIDs. Both issues must exist. Self-links
+are refused, even when two names resolve to the same issue.
+
+`relations` returns `issue` and a `relations` array. Each row has `peer.id`,
+`peer.identifier`, `incoming` (the stored direction), and `type` relative to
+the issue you asked about. ENG-2 sees `blocked by` for ENG-1. ENG-1 sees
+`blocks` for ENG-2. A `related` link reads as `related` from both ends.
+Both directions are paged to completion. A failed page or refused write
+exits nonzero. After an uncertain write, retry once the first command has
+finished. Do not run competing writes for the same pair concurrently.
+
 ## `lineup issue search <text> [--team <key>] [--json]`
 
 Linear's full-text search, done or not, in one team or the whole workspace.
@@ -639,6 +661,21 @@ macOS: install a Lineup release binary for Linux or macOS, or build with
 `--features agent-terminal` ``. The Linux and macOS archives of a release are
 built with it; the Windows one, and a plain `cargo install`, are not ([agents.md](agents.md#install-with-the-embedded-terminal)).
 
+## `lineup project search <name> [--team <key>] [--include-archived] [--json]`
+
+Search project names by case-insensitive substring across the workspace or
+within a team. Archived projects are excluded unless requested. Unlike the
+single-project commands, search returns all matches across all pages.
+
+```sh
+lineup project search 'Design review' --include-archived --json
+```
+
+The `projects` array contains `id`, `name`, `url`, and `archived_at` (null
+for active records). For a duplicate check, inspect every match and proceed
+only on successful exit. A failed or incomplete page is an error, not an
+empty search. Results are limited to the signed-in account's visibility.
+
 ## `lineup project list (--team <key> | --view <name>) [--json]`
 
 A team's projects, or a saved project view's:
@@ -700,6 +737,7 @@ and `milestones` (`{ id, name, target_date, description }`).
 | `--team <key>` | create only: a team it belongs to; repeatable, at least one |
 | `--description <text>` | its summary, a line or two under its name; `-` reads stdin |
 | `--content <markdown>` | its body, the document on its overview page; `-` reads stdin. `update` replaces it whole, and `""` empties it |
+| `--label-id <id>` | Existing project label ID, repeatable on creation. Project detail JSON includes `label_ids`, `lead_id`, and `status_id`. A status ID also works in place of its name. |
 | `--lead <who>` | `me`, or a member of its (first) team by name, display name, or email; `none` on update |
 | `--status <name>` | one of the workspace's project statuses (`Backlog`, `Planned`, `In Progress`, …) |
 | `--priority <level>` | `urgent`, `high`, `medium`, `low`, or `none` |

@@ -21,10 +21,11 @@ use crate::name::{COMMAND, command};
 
 pub async fn run(args: &[String], linear: &impl Linear) -> Result<String> {
     let Some((command, rest)) = args.split_first() else {
-        bail!("Usage: {COMMAND} project <list|show|create|update|delete> …");
+        bail!("Usage: {COMMAND} project <list|search|show|create|update|delete> …");
     };
     match command.as_str() {
         "list" => list(linear, rest).await,
+        "search" => search(linear, rest).await,
         "show" => show(linear, rest).await,
         "create" => create(linear, rest).await,
         "update" => update(linear, rest).await,
@@ -44,6 +45,36 @@ pub async fn run_milestone(args: &[String], linear: &impl Linear) -> Result<Stri
         "delete" => delete_milestone(linear, rest).await,
         other => bail!("unknown command: milestone {other}"),
     }
+}
+
+/// Covers: project::search
+async fn search(linear: &impl Linear, args: &[String]) -> Result<String> {
+    let args = Args::parse(args, &["json", "include-archived"], &["team"])?;
+    let [term] = args
+        .positionals("lineup project search <name> [--include-archived] [--team <key>] [--json]")?;
+    let team = match args.value("team") {
+        Some(key) => Some(resolve::one_team(linear, key).await?.id),
+        None => None,
+    };
+    let request = usecase::project::search(term, args.flag("include-archived"), team)?;
+    let Message::ProjectMatches(rows) = linear.run(request).await? else {
+        bail!("unexpected answer to project search")
+    };
+    let mut text = format!("# {} matching projects\n", rows.len());
+    for row in &rows {
+        text.push_str(&format!(
+            "- [{}]({}) {}{}\n",
+            row.name,
+            row.url,
+            row.id,
+            if row.archived_at.is_some() {
+                " (archived)"
+            } else {
+                ""
+            }
+        ));
+    }
+    Ok(output(&args, text, json!({"projects":rows})))
 }
 
 /// `project list`: a team's projects, or a saved project view's.
@@ -210,6 +241,9 @@ pub fn project_json(project: &Project) -> Value {
         "status": project.status.as_ref().map(|s| json!({ "name": s.name, "type": s.kind })),
         "priority": project.priority_label,
         "lead": project.lead.as_ref().map(|u| user_name(u).to_string()),
+        "lead_id": project.lead.as_ref().map(|u| &u.id),
+        "status_id": project.status.as_ref().map(|s| &s.id),
+        "label_ids": project.labels.as_ref().map(|l| l.nodes.iter().map(|v| &v.id).collect::<Vec<_>>()),
         "teams": project.teams.as_ref().map(|t| t.nodes.iter().map(|t| t.key.clone()).collect::<Vec<_>>()),
         "start_date": project.start_date,
         "target_date": project.target_date,
@@ -247,10 +281,10 @@ async fn create(linear: &impl Linear, args: &[String]) -> Result<String> {
     let usage = concat!(
         command!(),
         " project create --team <key>... --name <text> [--description <text>|-] \
-                 [--content <markdown>|-] [--lead <me|name|email>] [--status <name>] [--priority <level>] \
+                 [--content <markdown>|-] [--lead <me|name|email>] [--label-id <id>]... [--status <name>] [--priority <level>] \
                  [--start <YYYY-MM-DD>] [--target <YYYY-MM-DD>] [--json]"
     );
-    let mut valued = vec!["team", "name"];
+    let mut valued = vec!["team", "name", "label-id"];
     valued.extend_from_slice(FIELDS);
     let args = Args::parse(args, &["json"], &valued)?;
     args.positionals::<0>(usage)?;
@@ -273,6 +307,11 @@ async fn create(linear: &impl Linear, args: &[String]) -> Result<String> {
     let draft = Draft {
         name: text_or_stdin(name)?,
         team_ids: teams.iter().map(|t| t.id.clone()).collect(),
+        label_ids: args
+            .all("label-id")
+            .iter()
+            .map(|id| crate::core::entity::ProjectLabelId::new(id.to_string()))
+            .collect(),
         description: args.value("description").map(text_or_stdin).transpose()?,
         content: args.value("content").map(text_or_stdin).transpose()?,
         lead_id,

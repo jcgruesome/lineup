@@ -1,0 +1,8 @@
+{
+  "archived": {"projects":{"nodes":[{"id":"p1","name":"Audit","url":"https://linear.app/example/project/audit-1","archivedAt":"2026-12-01T12:00:00Z"}],"pageInfo":{"hasNextPage":false}}},
+  "active": {"projects":{"nodes":[{"id":"p2","name":"AUDIT","url":"https://linear.app/example/project/audit-2"}],"pageInfo":{"hasNextPage":false}}},
+  "first": {"issue":{"id":"a","identifier":"T-1","outgoing":{"nodes":[{"type":"blocks","peer":{"id":"b","identifier":"T-2"}}],"pageInfo":{"hasNextPage":true,"endCursor":"o"}},"incoming":{"nodes":[{"type":"related","peer":{"id":"c","identifier":"T-3"}}],"pageInfo":{"hasNextPage":true,"endCursor":"i"}}}},
+  "next": {"issue":{"id":"a","identifier":"T-1","outgoing":{"nodes":[],"pageInfo":{"hasNextPage":false}},"incoming":{"nodes":[],"pageInfo":{"hasNextPage":true,"endCursor":"i2"}}}},
+  "last": {"issue":{"id":"a","identifier":"T-1","incoming":{"nodes":[{"type":"blocks","peer":{"id":"d","identifier":"T-4"}}],"pageInfo":{"hasNextPage":false}}}},
+  "denied":{"errors":[{"message":"Insufficient permissions"}]}
+}

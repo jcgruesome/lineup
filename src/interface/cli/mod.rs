@@ -187,6 +187,8 @@ For agents and scripts (Markdown by default, --json for JSON):
                         | --view <name> | --project <name> | --cycle <name|current> --team <key>)
                         [--status <name>] [--priority <level>] [--query <text>] [--limit <n>]
                                  A list of issues, as the TUI shows it
+  ", command!(), " issue relations <ID> [--json]
+  ", command!(), " issue link <ID> <blocks|blocked-by|related> <ID> [--json]
   ", command!(), " issue search <text> [--team <key>]
                                  Search all of Linear, or one team
   ", command!(), " issue show <ID> [--json]
@@ -212,9 +214,10 @@ For agents and scripts (Markdown by default, --json for JSON):
                                  Run a coding agent that outlives Lineup
   ", command!(), " agent list [--json] The agents running that way
   ", command!(), " agent stop <ISSUE>  Stop one
+  ", command!(), " project search <name> [--team <key>] [--include-archived] [--json]
   ", command!(), " project list (--team <key> | --view <name>)
   ", command!(), " project show <project>
-  ", command!(), " project create --team <key>... --name <text> [--description <text>]
+  ", command!(), " project create --team <key>... --name <text> [--description <text>] [--label-id <id>]...
                             [--content <markdown>] [--lead <who>] [--status <name>]
                             [--priority <level>] [--start <date>] [--target <date>]
   ", command!(), " project update <project> [--name] [--description] [--content]

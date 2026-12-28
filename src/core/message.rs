@@ -13,6 +13,9 @@ use crate::core::usecase::Request;
 /// on can be told apart from one for the list on screen and dropped.
 #[derive(Debug)]
 pub enum Message {
+    ProjectMatches(Vec<ProjectMatch>),
+    Relations(Endpoint, Vec<Relation>),
+    Linked(Relation, bool),
     Teams(Vec<Team>),
     Viewer {
         id: UserId,
@@ -141,6 +144,8 @@ pub fn failure(request: &Request) -> &'static str {
             issue::Request::ProjectIssues { .. } => "Failed to load project issues",
             issue::Request::CycleIssues { .. } => "Failed to load cycle issues",
             issue::Request::Detail { .. } => "Failed to load detail",
+            issue::Request::Relations { .. } => "Failed to read relations",
+            issue::Request::Link { .. } => "Failed to link issues",
             issue::Request::Search { .. } | issue::Request::QuickSearch { .. } => "Search failed",
             issue::Request::SetStatus { .. } => "Failed to update status",
             issue::Request::SetPriority { .. } => "Failed to update priority",
@@ -156,6 +161,7 @@ pub fn failure(request: &Request) -> &'static str {
             project::Request::TeamProjects { .. } => "Failed to load projects",
             project::Request::ViewProjects { .. } => "Failed to load view projects",
             project::Request::OpenInBrowser(_) => "Failed to open browser",
+            project::Request::Search { .. } => "Failed to search projects",
             project::Request::Find { .. } => "Failed to find the project",
             project::Request::Detail { .. } => "Failed to load the project",
             project::Request::Statuses => "Failed to load project statuses",

@@ -8,6 +8,8 @@
 //! by [`search`] (results land by [`take_search_results`]) or from the
 //! command palette by [`quick_search`].
 //!
+//! [`relations`] lists links and [`link`] connects existing issues.
+//!
 //! **One issue.** [`open`] reads it with its thread, and [`take_detail`]
 //! takes what Linear sends; [`ensure_thread`] keeps the thread in view and
 //! [`refresh`] reads it again. [`copy`] and [`open_url`] take its
@@ -36,9 +38,34 @@ use crate::core::entity::{
 };
 use crate::core::store::{IssueSource, List, ListOf, Store};
 
+/// **Read issue relations** in both directions, relative to the named issue.
+pub fn relations(issue: IssueId) -> Request {
+    Request::Relations { issue }
+}
+
+/// **Link two issues** once, never an issue to itself.
+pub fn link(
+    issue: IssueId,
+    kind: crate::core::entity::LinkKind,
+    peer: IssueId,
+) -> Result<Request, Refusal> {
+    if issue == peer {
+        return Err(Refusal::SelfLink);
+    }
+    Ok(Request::Link { issue, peer, kind })
+}
+
 /// What the issue use cases ask of Linear, and of the desktop.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
+    Relations {
+        issue: IssueId,
+    },
+    Link {
+        issue: IssueId,
+        peer: IssueId,
+        kind: crate::core::entity::LinkKind,
+    },
     /// A page of a team's issues in one slice. Linear filters by workflow
     /// category, so Active means every active issue, not the active ones
     /// among the latest page.
@@ -913,6 +940,16 @@ fn issue_in(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Relations can be read on one issue but links need two distinct issues.
+    #[test]
+    fn links_need_distinct_issues() {
+        let id = IssueId::from("a");
+        assert!(matches!(relations(id.clone()), Request::Relations { .. }));
+        assert_eq!(
+            link(id.clone(), crate::core::entity::LinkKind::Related, id),
+            Err(Refusal::SelfLink)
+        );
+    }
     use crate::core::entity::UserId;
     use crate::core::store::{IssueSource, TeamContext};
 

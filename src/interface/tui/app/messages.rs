@@ -197,7 +197,10 @@ impl App {
             // headless commands.
             Message::Labels { .. } => {}
             // Asked for by the headless commands alone.
-            Message::ProjectsFound { .. }
+            Message::ProjectMatches(_)
+            | Message::Relations(..)
+            | Message::Linked(..)
+            | Message::ProjectsFound { .. }
             | Message::ProjectDetail(_)
             | Message::ProjectStatuses(_)
             | Message::ProjectCreated(_)

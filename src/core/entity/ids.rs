@@ -67,6 +67,7 @@ id_type!(
     CustomViewId,
     FavoriteId,
     LabelId,
+    ProjectLabelId,
     CommentId,
     MilestoneId,
     OrganizationId,
