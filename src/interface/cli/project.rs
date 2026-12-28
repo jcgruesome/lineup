@@ -21,10 +21,11 @@ use crate::name::{COMMAND, command};
 
 pub async fn run(args: &[String], linear: &impl Linear) -> Result<String> {
     let Some((command, rest)) = args.split_first() else {
-        bail!("Usage: {COMMAND} project <list|show|create|update|delete> …");
+        bail!("Usage: {COMMAND} project <list|search|show|create|update|delete> …");
     };
     match command.as_str() {
         "list" => list(linear, rest).await,
+        "search" => search(linear, rest).await,
         "show" => show(linear, rest).await,
         "create" => create(linear, rest).await,
         "update" => update(linear, rest).await,
@@ -44,6 +45,36 @@ pub async fn run_milestone(args: &[String], linear: &impl Linear) -> Result<Stri
         "delete" => delete_milestone(linear, rest).await,
         other => bail!("unknown command: milestone {other}"),
     }
+}
+
+/// Covers: project::search
+async fn search(linear: &impl Linear, args: &[String]) -> Result<String> {
+    let args = Args::parse(args, &["json", "include-archived"], &["team"])?;
+    let [term] = args
+        .positionals("lineup project search <name> [--include-archived] [--team <key>] [--json]")?;
+    let team = match args.value("team") {
+        Some(key) => Some(resolve::one_team(linear, key).await?.id),
+        None => None,
+    };
+    let request = usecase::project::search(term, args.flag("include-archived"), team)?;
+    let Message::ProjectMatches(rows) = linear.run(request).await? else {
+        bail!("unexpected answer to project search")
+    };
+    let mut text = format!("# {} matching projects\n", rows.len());
+    for row in &rows {
+        text.push_str(&format!(
+            "- [{}]({}) {}{}\n",
+            row.name,
+            row.url,
+            row.id,
+            if row.archived_at.is_some() {
+                " (archived)"
+            } else {
+                ""
+            }
+        ));
+    }
+    Ok(output(&args, text, json!({"projects":rows})))
 }
 
 /// `project list`: a team's projects, or a saved project view's.

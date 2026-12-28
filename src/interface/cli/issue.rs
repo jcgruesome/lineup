@@ -23,13 +23,17 @@ use crate::name::{COMMAND, command};
 
 pub async fn run(args: &[String], host: &impl Host) -> Result<()> {
     let Some((command, rest)) = args.split_first() else {
-        bail!("Usage: {COMMAND} issue <list|search|show|create|update|comment|status|build> …");
+        bail!(
+            "Usage: {COMMAND} issue <list|search|show|relations|link|create|update|comment|status|build> …"
+        );
     };
     let linear = host.linear().await?;
     let out = match command.as_str() {
         "list" => list(&linear, rest, host.now()).await?,
         "search" => search(&linear, rest).await?,
         "show" => show(&linear, rest).await?,
+        "relations" => relations(&linear, rest).await?,
+        "link" => link(&linear, rest).await?,
         "create" => create(&linear, rest, host.now()).await?,
         "update" => update(&linear, rest, host.now()).await?,
         "comment" => comment(&linear, rest).await?,
@@ -47,6 +51,53 @@ pub async fn run(args: &[String], host: &impl Host) -> Result<()> {
     };
     println!("{}", out.trim_end());
     Ok(())
+}
+
+/// Covers: issue::relations
+async fn relations(linear: &impl Linear, args: &[String]) -> Result<String> {
+    let args = Args::parse(args, &["json"], &[])?;
+    let [key] = args.positionals("lineup issue relations <ID> [--json]")?;
+    let request = usecase::issue::relations(IssueId::new(issue_key(key)?));
+    let Message::Relations(issue, rows) = linear.run(request).await? else {
+        bail!("unexpected answer to relations request")
+    };
+    let mut text = format!("# {} relations\n", issue.identifier);
+    for row in &rows {
+        text.push_str(&format!("- {} {}\n", row.kind, row.peer.identifier));
+    }
+    Ok(output(&args, text, json!({"issue":issue,"relations":rows})))
+}
+
+/// Covers: issue::link
+async fn link(linear: &impl Linear, args: &[String]) -> Result<String> {
+    use crate::core::entity::LinkKind;
+    let args = Args::parse(args, &["json"], &[])?;
+    let [key, kind, other] =
+        args.positionals("lineup issue link <ID> <blocks|blocked-by|related> <ID> [--json]")?;
+    let kind = match kind {
+        "blocks" => LinkKind::Blocks,
+        "blocked-by" | "blocked by" => LinkKind::BlockedBy,
+        "related" => LinkKind::Related,
+        _ => bail!("expected blocks, blocked-by, or related"),
+    };
+    let request = usecase::issue::link(
+        IssueId::new(issue_key(key)?),
+        kind,
+        IssueId::new(issue_key(other)?),
+    )?;
+    let Message::Linked(row, created) = linear.run(request).await? else {
+        bail!("unexpected answer to link request")
+    };
+    Ok(output(
+        &args,
+        format!(
+            "{key} {} {} ({})",
+            row.kind,
+            row.peer.identifier,
+            if created { "created" } else { "already linked" }
+        ),
+        json!({"created":created,"relation":row}),
+    ))
 }
 
 /// What was asked for, as Markdown or as JSON.

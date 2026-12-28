@@ -29,6 +29,46 @@ fn identifiers(list: &Value) -> Vec<String> {
         .collect()
 }
 
+/// A dependency reads back in both directions and retrying does not duplicate it.
+/// Covers: issue::link, issue::relations, project::search
+#[test]
+#[ignore = "touches real Linear workspaces; see tests/e2e/main.rs"]
+fn links_read_back_from_both_ends() {
+    let (account, seeded) = a();
+    let tui = Tui::start(&account, "");
+    let from = seeded.issue(CRASH);
+    let to = seeded.issue(DOCS);
+    let projects = json(run(
+        &tui,
+        &[
+            "project",
+            "search",
+            "lineup",
+            "--include-archived",
+            "--json",
+        ],
+    ));
+    assert!(projects["projects"].is_array());
+    run(&tui, &["issue", "link", from, "blocks", to]);
+    let retry = json(run(
+        &tui,
+        &["issue", "link", to, "blocked-by", from, "--json"],
+    ));
+    assert_eq!(retry["created"], false);
+    for (id, peer, kind) in [(from, to, "blocks"), (to, from, "blocked by")] {
+        let result = json(run(&tui, &["issue", "relations", id, "--json"]));
+        assert_eq!(
+            result["relations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r["type"] == kind && r["peer"]["identifier"] == peer)
+                .count(),
+            1
+        );
+    }
+}
+
 /// Every list the TUI shows reads from the command line too: a team's
 /// slices, mine, a project's, a cycle's, a saved view's, a search, and the
 /// teams, cycles, views, and favorites themselves.

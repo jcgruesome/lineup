@@ -5,6 +5,8 @@
 //! [`next_page`], [`reload`], and [`take_page`] follow the list as pages
 //! land. A project's issues are an issue list: `issue::open_project_issues`.
 //!
+//! [`search`] returns every name match, optionally including archives.
+//!
 //! **One project.** [`find`] finds one by name, [`open`] reads it with its
 //! milestones, and [`open_url`] shows it on linear.app. [`load_statuses`]
 //! asks for the statuses a project can be in.
@@ -20,9 +22,26 @@ use crate::core::entity::{
 };
 use crate::core::store::{List, ListOf, Store};
 
+/// **Search project names** without choosing between similar projects.
+pub fn search(term: &str, archived: bool, team: Option<TeamId>) -> Result<Request, Refusal> {
+    if term.trim().is_empty() {
+        return Err(Refusal::NameRequired);
+    }
+    Ok(Request::Search {
+        term: term.trim().into(),
+        archived,
+        team,
+    })
+}
+
 /// What the project use cases ask of Linear, and of the desktop.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
+    Search {
+        term: String,
+        archived: bool,
+        team: Option<TeamId>,
+    },
     /// A page of a team's projects.
     TeamProjects {
         team_id: TeamId,
@@ -339,6 +358,11 @@ pub fn take_page(store: &mut Store, projects: Projects, of: &ListOf, page: Page<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// An empty project search cannot act as a duplicate check.
+    #[test]
+    fn a_search_needs_a_name() {
+        assert_eq!(search(" ", true, None), Err(Refusal::NameRequired));
+    }
 
     fn project(id: &str) -> Project {
         serde_json::from_str(&format!(r#"{{"id":"{id}","name":"{id}"}}"#)).unwrap()
