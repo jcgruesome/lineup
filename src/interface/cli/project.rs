@@ -241,6 +241,9 @@ pub fn project_json(project: &Project) -> Value {
         "status": project.status.as_ref().map(|s| json!({ "name": s.name, "type": s.kind })),
         "priority": project.priority_label,
         "lead": project.lead.as_ref().map(|u| user_name(u).to_string()),
+        "lead_id": project.lead.as_ref().map(|u| &u.id),
+        "status_id": project.status.as_ref().map(|s| &s.id),
+        "label_ids": project.labels.as_ref().map(|l| l.nodes.iter().map(|v| &v.id).collect::<Vec<_>>()),
         "teams": project.teams.as_ref().map(|t| t.nodes.iter().map(|t| t.key.clone()).collect::<Vec<_>>()),
         "start_date": project.start_date,
         "target_date": project.target_date,
@@ -278,10 +281,10 @@ async fn create(linear: &impl Linear, args: &[String]) -> Result<String> {
     let usage = concat!(
         command!(),
         " project create --team <key>... --name <text> [--description <text>|-] \
-                 [--content <markdown>|-] [--lead <me|name|email>] [--status <name>] [--priority <level>] \
+                 [--content <markdown>|-] [--lead <me|name|email>] [--label-id <id>]... [--status <name>] [--priority <level>] \
                  [--start <YYYY-MM-DD>] [--target <YYYY-MM-DD>] [--json]"
     );
-    let mut valued = vec!["team", "name"];
+    let mut valued = vec!["team", "name", "label-id"];
     valued.extend_from_slice(FIELDS);
     let args = Args::parse(args, &["json"], &valued)?;
     args.positionals::<0>(usage)?;
@@ -304,6 +307,11 @@ async fn create(linear: &impl Linear, args: &[String]) -> Result<String> {
     let draft = Draft {
         name: text_or_stdin(name)?,
         team_ids: teams.iter().map(|t| t.id.clone()).collect(),
+        label_ids: args
+            .all("label-id")
+            .iter()
+            .map(|id| crate::core::entity::ProjectLabelId::new(id.to_string()))
+            .collect(),
         description: args.value("description").map(text_or_stdin).transpose()?,
         content: args.value("content").map(text_or_stdin).transpose()?,
         lead_id,

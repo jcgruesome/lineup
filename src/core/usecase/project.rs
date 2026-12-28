@@ -106,6 +106,7 @@ pub struct Draft {
     pub name: String,
     /// At least one.
     pub team_ids: Vec<TeamId>,
+    pub label_ids: Vec<crate::core::entity::ProjectLabelId>,
     /// Its summary, a line or two.
     pub description: Option<String>,
     /// Its body, in Markdown.

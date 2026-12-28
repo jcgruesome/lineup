@@ -18,6 +18,7 @@ use crate::core::usecase::project;
 const PROJECT_DETAIL_FIELDS: &str = r#"
     content
     teams { nodes { id name key } }
+    labels { nodes { id } }
     projectMilestones { nodes { id name targetDate description } }
 "#;
 
@@ -1077,6 +1078,9 @@ fn create_input(team_id: &TeamId, draft: &Draft) -> Value {
 /// The `ProjectCreateInput` for a draft: what it sets, and nothing else.
 fn project_create_input(draft: &project::Draft) -> Value {
     let mut input = json!({ "name": draft.name, "teamIds": draft.team_ids });
+    if !draft.label_ids.is_empty() {
+        input["labelIds"] = json!(draft.label_ids);
+    }
     if let Some(description) = &draft.description {
         input["description"] = json!(description);
     }
@@ -1490,6 +1494,11 @@ mod tests {
             target_date: Some("2026-12-01".into()),
             ..project::Draft::default()
         };
+        let labeled = project::Draft {
+            label_ids: vec![ProjectLabelId::new("a")],
+            ..draft.clone()
+        };
+        assert_eq!(project_create_input(&labeled)["labelIds"], json!(["a"]));
         assert_eq!(
             project_create_input(&draft),
             json!({ "name": "Launch", "teamIds": ["t"], "content": "## Why\n\nBecause.",

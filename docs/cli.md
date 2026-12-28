@@ -737,6 +737,7 @@ and `milestones` (`{ id, name, target_date, description }`).
 | `--team <key>` | create only: a team it belongs to; repeatable, at least one |
 | `--description <text>` | its summary, a line or two under its name; `-` reads stdin |
 | `--content <markdown>` | its body, the document on its overview page; `-` reads stdin. `update` replaces it whole, and `""` empties it |
+| `--label-id <id>` | Existing project label ID, repeatable on creation. Project detail JSON includes `label_ids`, `lead_id`, and `status_id`. A status ID also works in place of its name. |
 | `--lead <who>` | `me`, or a member of its (first) team by name, display name, or email; `none` on update |
 | `--status <name>` | one of the workspace's project statuses (`Backlog`, `Planned`, `In Progress`, …) |
 | `--priority <level>` | `urgent`, `high`, `medium`, `low`, or `none` |

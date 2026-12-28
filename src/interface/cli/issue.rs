@@ -1203,6 +1203,7 @@ pub fn issue_json(issue: &Issue) -> Value {
         })),
         "priority": issue.priority.label(),
         "assignee": user(&issue.assignee),
+        "assignee_id": issue.assignee.as_ref().map(|u| &u.id),
         "creator": user(&issue.creator),
         "team_id": issue.team.as_ref().map(|t| &t.id),
         "labels": issue.labels.as_ref().map_or(Vec::new(), |l| l.nodes.iter().map(|l| l.name.clone()).collect()),

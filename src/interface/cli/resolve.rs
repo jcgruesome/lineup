@@ -359,7 +359,7 @@ pub async fn project_status(linear: &impl Linear, wanted: &str) -> Result<Projec
         "project status",
         wanted,
         &statuses,
-        |s| vec![s.name.clone()],
+        |s| vec![s.name.clone(), s.id.to_string()],
         |s| s.name.clone(),
     )?
     .clone())

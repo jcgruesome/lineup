@@ -32,6 +32,7 @@ pub struct Project {
     #[serde(default, rename = "targetDate")]
     pub target_date: Option<String>,
     pub lead: Option<User>,
+    pub labels: Option<Connection<super::page::Ref<ProjectLabelId>>>,
     pub issues: Option<Connection<Issue>>,
     #[serde(default)]
     pub url: Option<String>,

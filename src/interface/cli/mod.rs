@@ -217,7 +217,7 @@ For agents and scripts (Markdown by default, --json for JSON):
   ", command!(), " project search <name> [--team <key>] [--include-archived] [--json]
   ", command!(), " project list (--team <key> | --view <name>)
   ", command!(), " project show <project>
-  ", command!(), " project create --team <key>... --name <text> [--description <text>]
+  ", command!(), " project create --team <key>... --name <text> [--description <text>] [--label-id <id>]...
                             [--content <markdown>] [--lead <who>] [--status <name>]
                             [--priority <level>] [--start <date>] [--target <date>]
   ", command!(), " project update <project> [--name] [--description] [--content]
