@@ -81,46 +81,6 @@ fn chosen_state_dir(
     }
 }
 
-#[cfg(test)]
-mod state_dir_tests {
-    use super::*;
-
-    /// linear-tui's state variable set alone is refused, naming the one
-    /// Lineup reads.
-    #[test]
-    fn the_old_state_variable_alone_is_refused() {
-        let error = chosen_state_dir(None, Some("/s".into()), "LINEAR_TUI_STATE_DIR")
-            .unwrap_err()
-            .to_string();
-        assert_eq!(
-            error,
-            "LINEAR_TUI_STATE_DIR is set, but Lineup reads LINEUP_STATE_DIR; rename it."
-        );
-    }
-
-    /// The two variables naming different folders are refused.
-    #[test]
-    fn the_two_state_variables_differing_are_refused() {
-        let error = chosen_state_dir(Some("/a".into()), Some("/b".into()), "LINEAR_TUI_STATE_DIR")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("name different folders"), "{error}");
-    }
-
-    /// The two variables naming one folder, as a host started by Lineup
-    /// is given them, choose it; Lineup's alone chooses it too, and empty
-    /// values count as unset.
-    #[test]
-    fn the_state_variable_chooses_its_folder() {
-        let both = chosen_state_dir(Some("/a".into()), Some("/a".into()), "OLD").unwrap();
-        assert_eq!(both, Some(PathBuf::from("/a")));
-        let alone = chosen_state_dir(Some("/a".into()), None, "OLD").unwrap();
-        assert_eq!(alone, Some(PathBuf::from("/a")));
-        let empty = chosen_state_dir(Some("".into()), Some("".into()), "OLD").unwrap();
-        assert_eq!(empty, None);
-    }
-}
-
 /// The workspace `cwd` belongs to: the repository it is checked out from,
 /// so every worktree of one repository shares its snapshots — or, outside
 /// git, the directory itself.
@@ -333,4 +293,44 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
     })
+}
+
+#[cfg(test)]
+mod state_dir_tests {
+    use super::*;
+
+    /// linear-tui's state variable set alone is refused, naming the one
+    /// Lineup reads.
+    #[test]
+    fn the_old_state_variable_alone_is_refused() {
+        let error = chosen_state_dir(None, Some("/s".into()), "LINEAR_TUI_STATE_DIR")
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            error,
+            "LINEAR_TUI_STATE_DIR is set, but Lineup reads LINEUP_STATE_DIR; rename it."
+        );
+    }
+
+    /// The two variables naming different folders are refused.
+    #[test]
+    fn the_two_state_variables_differing_are_refused() {
+        let error = chosen_state_dir(Some("/a".into()), Some("/b".into()), "LINEAR_TUI_STATE_DIR")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("name different folders"), "{error}");
+    }
+
+    /// The two variables naming one folder, as a host started by Lineup
+    /// is given them, choose it; Lineup's alone chooses it too, and empty
+    /// values count as unset.
+    #[test]
+    fn the_state_variable_chooses_its_folder() {
+        let both = chosen_state_dir(Some("/a".into()), Some("/a".into()), "OLD").unwrap();
+        assert_eq!(both, Some(PathBuf::from("/a")));
+        let alone = chosen_state_dir(Some("/a".into()), None, "OLD").unwrap();
+        assert_eq!(alone, Some(PathBuf::from("/a")));
+        let empty = chosen_state_dir(Some("".into()), Some("".into()), "OLD").unwrap();
+        assert_eq!(empty, None);
+    }
 }

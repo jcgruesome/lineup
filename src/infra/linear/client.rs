@@ -58,6 +58,8 @@ const ISSUE_FIELDS: &str = r#"
     creator { id name displayName }
     labels { nodes { id name color } }
     project { id name color state }
+    projectMilestone { id name targetDate }
+    cycle { id name number }
     parent { id identifier title state { id name color type } }
     description
     createdAt
@@ -349,8 +351,7 @@ impl LinearClient {
                         nodes {{ id identifier title state {{ id name color type }} }}
                     }}
                     project {{ id name url color state }}
-                    projectMilestone {{ id name targetDate }}
-                    cycle {{ id name number }}
+
                 }}
             }}"#
         );
